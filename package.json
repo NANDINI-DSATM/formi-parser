@@ -2,7 +2,7 @@
   "name": "streaming-markdown-parser",
   "version": "1.0.0",
   "description": "Task: Make a streaming Markdown parser.",
-  "main": "index.js",
+  "main": "MarkdownParser.ts",
   "scripts": {
     "dev": "npx tsc --watch",
     "build": "npx tsc && npm run build:cp-public",
