@@ -104,6 +104,7 @@ The parser will automatically render the markdown content from `blogpostMarkdown
 **Root Cause**: The newline handler always adds a `<br>` tag after every `\n`, but block-level elements like headings (`<h1>` - `<h6>`) and code blocks (`<pre>`) already have natural spacing through CSS. This results in:
 ```html
 <h2>Setup</h2>
+<br>
 <br>  <!-- Unwanted extra break -->
 <pre>git clone</pre>
 ```
