@@ -1,53 +1,111 @@
-# streaming-markdown-parser
+# Markdown Streaming Parser
 
-Please read this entire page.
+A streaming markdown parser that renders markdown content in real-time as tokens arrive, simulating the behavior of an ML model output stream.
 
-## Task
-Your task is to build a streaming Markdown parser. 
+## Overview
 
-Imagine that ChatGPT/Claude/Cursor is streaming in chunks of Markdown text. You're writing the logic for parsing and styling that text on the fly.
+This project implements a token-by-token markdown parser that can handle streaming input and render formatted content progressively. The parser is designed to be optimistic - it immediately applies styling as soon as markdown syntax is detected, rather than waiting for complete tokens.
 
-Please try to get the parsing logic for inline codeblocks (e.g. `print("hello world")`) and codeblocks (e.g. ```print("hello world")```) working. If you still have time after, please tackle other markdown elements (headings, italics, bold, lists).
+## Features
 
-Your code goes in `src/MarkdownParser.ts`. You should edit the last method. The starter code streams in the raw markdown with no parsing and no styling.
+### Currently Supported Markdown Elements
 
-## Instructions for running:
+- **Headings** (`#` to `######`) - All six levels of headings
+- **Code Blocks** (` ``` `) - Multi-line code blocks with styling
+- **Inline Code** (`` ` ``) - Inline code snippets
+- **Bold Text** (`**text**`) - Bold formatting
+- **Italic Text** (`*text*`) - Italic formatting
+- **Lists** (`*` or `-` at start of line) - Bullet points
+- **Line Breaks** - Newline handling
 
+## How It Works
+
+### Streaming Simulation
+
+The `runStream()` function simulates an ML model's token output by:
+1. Randomly splitting the markdown into chunks of 2-20 characters
+2. Emitting these chunks at 20ms intervals
+3. Passing each token to the `addToken()` function for processing
+
+### Parser Design
+
+The parser uses a **buffer-based approach** with the following key components:
+
+#### State Variables
+- `buffer`: Accumulates incoming tokens until enough context is available to make parsing decisions
+- `isCodeBlock`: Tracks whether we're currently inside a code block
+- `isInlineCode`: Tracks whether we're currently inside inline code
+- `currentElement`: Points to the DOM element currently being filled
+- `currentContainer`: The root container for all rendered content
+
+#### Token Processing Flow
+
+1. **Token Buffering**: Incoming tokens are added to a buffer
+2. **Lookahead Protection**: The parser holds back trailing special characters (up to 6) to avoid premature decisions
+3. **Pattern Matching**: The parser checks for markdown patterns in order of precedence
+4. **DOM Manipulation**: Matching patterns trigger DOM element creation/updates
+5. **Buffer Consumption**: Processed characters are removed from the buffer
+
+### Key Implementation Details
+
+**Optimistic Rendering**: When the parser sees `` ` ``, it immediately creates a `<code>` element rather than waiting for the closing backtick. This ensures users see `` `print("hello wor` `` instead of `` `print("hello wor ``.
+
+**Selection Support**: The parser appends to existing DOM nodes rather than replacing the entire DOM, allowing users to select and copy text as it streams in.
+
+**Context Awareness**: Code blocks disable certain markdown features (like inline code backticks become literal text inside code blocks).
+
+## Code Structure
+
+### Main Functions
+
+**`runStream()`**
+- Entry point that initiates the streaming simulation
+- Splits markdown into random token chunks
+- Sets up interval-based token emission
+
+**`addToken(token: string)`**
+- Core parsing logic
+- Handles token buffering and pattern matching
+- Manages the parsing state machine
+- Creates and updates DOM elements
+
+**`toggleState(type, tag, styles)`**
+- Helper function for toggling formatting states
+- Creates styled DOM elements
+- Manages opening/closing of inline formatting
+
+**`appendText(text)`**
+- Appends plain text to the current element or container
+- Handles text node creation
+
+## Usage
+
+Simply call `runStream()` to start the streaming markdown renderer:
+
+```javascript
+runStream();
 ```
-npm install
-npm run build
+
+The parser will automatically render the markdown content from `blogpostMarkdown` into the DOM element with id `markdownContainer`.
+
+## Design Philosophy
+
+1. **Speed over cleanliness**: Global state variables are used for performance
+2. **Progressive rendering**: Content appears as soon as possible
+3. **User interaction**: Maintain DOM structure to support text selection
+4. **Optimistic parsing**: Apply formatting immediately when patterns are detected
+
+## Known Issues
+
+### Bug: Double Line Breaks After Headings
+
+**Description**: After headings, any content other than normal text produces an unwanted double line break.
+
+**Root Cause**: The newline handler always adds a `<br>` tag after every `\n`, but block-level elements like headings (`<h1>` - `<h6>`) and code blocks (`<pre>`) already have natural spacing through CSS. This results in:
+```html
+<h2>Setup</h2>
+<br>  <!-- Unwanted extra break -->
+<pre>git clone</pre>
 ```
 
-Then open `dist/index.html` in your browser
-
-Then, to enable hot reloading:
-```
-npm run dev
-```
-
-## Requirements
-1. Your parser should be optimistic. When you see the start of an inline code block or code block, you should immediately style the element accordingly.
-    - E.g. you should immediately display  `print("hello wor` instead of "\`print("hello wor."
-2. While the text is streamed in, the user should be able to select the text that has already been streamed in and copy it (i.e. you cannot replace the entire HTML DOM every time).
-
-As a reminder, please try to get inline codeblocks and codeblocks working. These are single backticks and triple backticks. You should ignore italics, bold, headings, etc. until you've finished this.
-
-## What we care about
-
-You will be evaluated on:
-  * Did you submit something in time?
-  * How much did you get done in the alotted time? Were you on the right track? Did you get inline codeblocks and codeblocks working? 
-
-We do NOT care about:
-  * Your HTML/CSS/web skills
-    * Don't worry about the styling, focus on the parsing code and make sure inline codeblocks and codeblocks are visually differentiated on the screen in some way
-  * Code quality (mostly)
-    * Please choose fast over clean 
-  * Big o notation performance 
-  * Getting every single edge case 
-    * That said, you should handle the fact that tokens can split the triple backticks. And that there can be multiple state transitions within one token (e.g. backtick, word, backtick, word, tripple backtick is a valid token)
-
-## Other notes
-* You do not need any fancy algorithms or data structures for this. This problem is meant to be relatively straightforward, and your code's efficiency doesn't matter.
-* Feel free to use the Internet and an AI autocomplete (e.g. Cursor Tab, Copilot). Please do not use any frontier models (sonnet, 4o, o1, etc.). 
-* Don't import any dependencies.
+**Impact**: Affects any block-level element following a heading (code blocks, lists, other headings, etc.)
